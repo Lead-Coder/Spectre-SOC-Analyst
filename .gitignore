@@ -1,0 +1,121 @@
+# ================================
+# Python
+# ================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# ================================
+# Virtual Environments
+# ================================
+.venv/
+venv/
+env/
+ENV/
+
+# ================================
+# Environment Variables / Secrets
+# ================================
+.env
+.env.*
+!.env.example
+
+# ================================
+# IDE / Editors
+# ================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*.swn
+
+# ================================
+# Jupyter
+# ================================
+.ipynb_checkpoints/
+
+# ================================
+# Testing / Coverage
+# ================================
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# ================================
+# FastAPI / Logs
+# ================================
+*.log
+logs/
+
+# ================================
+# Project Data
+# ================================
+backend/data/uploads/*
+backend/data/processed/*
+backend/data/models/*
+
+# Keep directory structure
+!backend/data/uploads/.gitkeep
+!backend/data/processed/.gitkeep
+!backend/data/models/.gitkeep
+
+# ================================
+# Machine Learning
+# ================================
+*.pkl
+*.pickle
+*.joblib
+*.h5
+*.hdf5
+*.pt
+*.pth
+*.onnx
+
+# ================================
+# Node / React Frontend
+# ================================
+frontend/node_modules/
+frontend/.vite/
+frontend/dist/
+frontend/build/
+frontend/.next/
+frontend/out/
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ================================
+# OS Files
+# ================================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ================================
+# Temporary Files
+# ================================
+*.tmp
+*.temp
+*.bak
+*.swp
+*.cache
+
+
+build/
+dist/
+*.egg-info/
+
+.dockerignore
+
+# ================================
+# Local Database Files
+# ================================
+*.db
+*.sqlite
+*.sqlite3
