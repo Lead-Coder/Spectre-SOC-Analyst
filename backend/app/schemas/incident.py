@@ -22,8 +22,16 @@ class IncidentCandidate(BaseModel):
     usernames: list[str] = Field(default_factory=list)
     hostnames: list[str] = Field(default_factory=list)
 
-    events: list[SecurityEvent] = Field(default_factory=list)
+    events: list[SecurityEvent] = Field(
+        default_factory=list
+    )
 
     anomaly_score: float | None = None
 
+    incident_type: str | None = None
+
     summary: str | None = None
+
+    evidence: list[str] = Field(
+        default_factory=list
+    )

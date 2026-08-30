@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class SecurityEvent(BaseModel):
@@ -35,3 +35,5 @@ class SecurityEvent(BaseModel):
 
     anomaly_score: float | None = None
     is_anomaly: bool = False
+
+    anomaly_reasons: list[str] = []
