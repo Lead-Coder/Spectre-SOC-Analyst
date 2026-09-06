@@ -1,4 +1,4 @@
-from uuid import uuid4
+from sqlalchemy.orm import Session
 
 from app.schemas.event import SecurityEvent
 
@@ -10,16 +10,16 @@ from app.services.correlation_service import (
     EventCorrelator,
 )
 
-from app.services.incident_store import (
-    incident_store,
-)
-
 from app.services.normalization_service import (
     LogNormalizer,
 )
 
 from app.services.parser_service import (
     LogParser,
+)
+
+from app.repositories.investigation_repository import (
+    repository,
 )
 
 
@@ -31,14 +31,21 @@ class IngestionService:
 
         self.normalizer = LogNormalizer()
 
-        self.anomaly_service = AnomalyService()
+        self.anomaly_service = (
+            AnomalyService()
+        )
 
-        self.correlator = EventCorrelator()
+        self.correlator = (
+            EventCorrelator()
+        )
 
     def process_file(
         self,
+        db: Session,
         file_path: str,
         source: str,
+        input_type: str,
+        original_filename: str | None,
     ) -> tuple[
         str,
         list[SecurityEvent],
@@ -51,12 +58,18 @@ class IngestionService:
         )
 
         return self._process_events(
-            raw_events,
-            source,
+            db=db,
+            raw_events=raw_events,
+            source=source,
+            input_type=input_type,
+            original_filename=(
+                original_filename
+            ),
         )
 
     def process_text(
         self,
+        db: Session,
         content: str,
         source: str = "manual_input",
     ) -> tuple[
@@ -71,62 +84,110 @@ class IngestionService:
         )
 
         return self._process_events(
-            raw_events,
-            source,
+            db=db,
+            raw_events=raw_events,
+            source=source,
+            input_type="text",
+            original_filename=None,
         )
 
     def _process_events(
         self,
+        db: Session,
         raw_events: list[dict],
         source: str,
+        input_type: str,
+        original_filename: str | None,
     ) -> tuple[
         str,
         list[SecurityEvent],
     ]:
 
-        ingestion_id = str(uuid4())
+        try:
 
-        # --------------------------
-        # 1. Normalize
-        # --------------------------
+            # -------------------------
+            # 1. NORMALIZE
+            # -------------------------
 
-        events = self.normalizer.normalize(
-            raw_events,
-            source=source,
-        )
-
-        # --------------------------
-        # 2. Detect anomalies
-        # --------------------------
-
-        events = (
-            self.anomaly_service.analyze(
-                events
+            events = (
+                self.normalizer.normalize(
+                    raw_events,
+                    source=source,
+                )
             )
-        )
 
-        # --------------------------
-        # 3. Correlate incidents
-        # --------------------------
+            # -------------------------
+            # 2. ANOMALY DETECTION
+            # -------------------------
 
-        incidents = (
-            self.correlator.create_incidents(
-                events
+            events = (
+                self.anomaly_service.analyze(
+                    events
+                )
             )
-        )
 
-        # --------------------------
-        # 4. Store temporarily
-        # --------------------------
+            # -------------------------
+            # 3. EVENT CORRELATION
+            # -------------------------
 
-        incident_store.save_events(
-            ingestion_id,
-            events,
-        )
+            incidents = (
+                self.correlator.create_incidents(
+                    events
+                )
+            )
 
-        incident_store.save_incidents(
-            ingestion_id,
-            incidents,
-        )
+            # -------------------------
+            # 4. CREATE INGESTION
+            # -------------------------
 
-        return ingestion_id, events
+            ingestion = (
+                repository.create_ingestion(
+                    db=db,
+                    source=source,
+                    input_type=input_type,
+                    original_filename=(
+                        original_filename
+                    ),
+                    event_count=len(events),
+                )
+            )
+
+            # -------------------------
+            # 5. SAVE EVENTS
+            # -------------------------
+
+            repository.save_events(
+                db=db,
+                ingestion_id=ingestion.id,
+                events=events,
+            )
+
+            # -------------------------
+            # 6. SAVE INCIDENTS
+            # -------------------------
+
+            repository.save_incidents(
+                db=db,
+                ingestion_id=ingestion.id,
+                incidents=incidents,
+            )
+
+            # -------------------------
+            # 7. COMMIT TRANSACTION
+            # -------------------------
+
+            db.commit()
+
+            return (
+                ingestion.id,
+                events,
+            )
+
+        except Exception:
+
+            db.rollback()
+
+            raise
+
+
+ingestion_service = IngestionService()

@@ -1,0 +1,17 @@
+Privilege Escalation
+
+Privilege escalation occurs when a user or attacker obtains permissions greater than those originally assigned.
+
+Indicators may include execution of sudo commands, administrator role changes, modification of privileged groups, creation of administrator accounts, or unusual access to sensitive operating system resources.
+
+A suspicious attack chain may involve compromised credentials followed by successful authentication and privilege escalation.
+
+Analysts should determine which account performed the escalation, which privileges were obtained, what commands were executed, and which systems were affected.
+
+Recommended response actions include revoking unauthorized privileges, disabling compromised accounts, terminating suspicious sessions, collecting forensic evidence, and reviewing administrative audit logs.
+
+Relevant MITRE ATT&CK techniques include:
+
+T1068 Exploitation for Privilege Escalation
+T1078 Valid Accounts
+T1548 Abuse Elevation Control Mechanism

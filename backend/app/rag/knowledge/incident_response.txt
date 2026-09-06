@@ -1,0 +1,25 @@
+Cybersecurity Incident Response
+
+A security incident investigation should establish what happened, how the attacker gained access, which systems were affected, and what actions are required to contain the incident.
+
+Incident response commonly follows the stages:
+
+Preparation
+
+Detection and Analysis
+
+Containment
+
+Eradication
+
+Recovery
+
+Post-Incident Review
+
+During investigation, evidence should be correlated across authentication logs, server logs, network logs, and application logs.
+
+High-risk incidents involving account compromise and privilege escalation may require immediate containment actions.
+
+Recommended containment actions include disabling affected accounts, rotating credentials, blocking suspicious IP addresses, terminating active sessions, isolating affected systems, and preserving relevant logs for forensic analysis.
+
+The final incident report should clearly describe the attack sequence, affected entities, evidence, severity, likely root cause, and recommended remediation.

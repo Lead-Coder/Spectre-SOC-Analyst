@@ -1,0 +1,16 @@
+Credential-Based Attacks
+
+Credential compromise occurs when an attacker obtains or successfully guesses valid user credentials.
+
+A common attack sequence begins with repeated failed authentication attempts against the same account. This may indicate password guessing, brute force activity, or credential stuffing.
+
+A successful authentication event immediately following multiple failed attempts can indicate that an attacker eventually discovered valid credentials.
+
+Security analysts should investigate the source IP address, affected username, login location, authentication method, and previous activity associated with the account.
+
+Recommended response actions include disabling or locking the affected account, forcing a password reset, rotating exposed credentials, invalidating active sessions, and blocking malicious source IP addresses when appropriate.
+
+Relevant MITRE ATT&CK techniques include:
+
+T1110 Brute Force
+T1078 Valid Accounts

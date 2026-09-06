@@ -1,26 +1,41 @@
 from pathlib import Path
+import os
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
-
-
-BASE_DIR = Path(__file__).resolve().parents[2]
+from dotenv import load_dotenv
 
 
-class Settings(BaseSettings):
-    app_name: str = "CyberSentinel AI"
-    app_version: str = "0.1.0"
-    environment: str = "development"
+BASE_DIR = (
+    Path(__file__).resolve().parent.parent.parent
+)
 
-    max_upload_size_mb: int = 20
+load_dotenv(BASE_DIR / ".env")
 
-    upload_dir: str = str(BASE_DIR / "data" / "uploads")
-    processed_dir: str = str(BASE_DIR / "data" / "processed")
-    model_dir: str = str(BASE_DIR / "data" / "models")
 
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
+class Settings:
+
+    PROJECT_NAME = (
+        "AI Cybersecurity Incident Investigator"
+    )
+
+    API_V1_PREFIX = "/api/v1"
+
+    DATABASE_URL = os.getenv(
+        "DATABASE_URL"
+    )
+
+    QDRANT_URL = os.getenv(
+        "QDRANT_URL",
+        "http://localhost:6333",
+    )
+
+    QDRANT_COLLECTION = os.getenv(
+        "QDRANT_COLLECTION",
+        "threat_intelligence",
+    )
+
+    EMBEDDING_MODEL = os.getenv(
+        "EMBEDDING_MODEL",
+        "sentence-transformers/all-MiniLM-L6-v2",
     )
 
 
