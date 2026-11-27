@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import (
     BaseModel,
     Field,
@@ -15,6 +17,8 @@ class ThreatIntelQueryRequest(
             "query."
         ),
     )
+
+    knowledge_type: Literal["general", "mitre"] | None = None
 
     top_k: int = Field(
         default=5,

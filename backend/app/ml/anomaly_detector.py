@@ -1,26 +1,17 @@
+from collections import defaultdict, deque
+from datetime import timedelta
+
 import numpy as np
 
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
 
+from app.core.config import settings
 from app.schemas.event import SecurityEvent
 
 
 class AnomalyDetector:
-    """
-    Isolation Forest based anomaly detector.
-
-    This version uses simple event-level features.
-
-    Later versions will include temporal and
-    behavioral features such as:
-
-    - failed logins in time window
-    - login frequency
-    - unique IP count
-    - new IP detection
-    - off-hours activity
-    """
+    """Isolation Forest using event and trailing-window behavioral features."""
 
     def __init__(
         self,
@@ -28,8 +19,8 @@ class AnomalyDetector:
     ):
         self.model = IsolationForest(
             contamination=contamination,
-            random_state=42,
-            n_estimators=200,
+            random_state=settings.anomaly_seed,
+            n_estimators=settings.anomaly_estimators,
         )
 
         self.scaler = StandardScaler()
@@ -41,7 +32,7 @@ class AnomalyDetector:
         event: SecurityEvent,
     ) -> list[float]:
 
-        timestamp_hour = 12
+        timestamp_hour = 0
 
         if event.timestamp:
             timestamp_hour = event.timestamp.hour
@@ -100,7 +91,8 @@ class AnomalyDetector:
                 event.severity == "critical"
             ),
 
-            float(timestamp_hour),
+            float(event.timestamp is not None),
+            float(event.timestamp is not None and timestamp_hour < 6),
         ]
 
     def _build_feature_matrix(
@@ -108,13 +100,27 @@ class AnomalyDetector:
         events: list[SecurityEvent],
     ) -> np.ndarray:
 
-        return np.array(
-            [
-                self._extract_features(event)
-                for event in events
-            ],
-            dtype=float,
+        trailing = [[0.0, 0.0] for _ in events]
+        history = defaultdict(deque)
+        threshold = timedelta(seconds=settings.correlation_window_seconds)
+        ordered = sorted(
+            (index for index, event in enumerate(events) if event.timestamp is not None),
+            key=lambda index: events[index].timestamp,
         )
+        for index in ordered:
+            event = events[index]
+            if event.event_type != "authentication" or not event.username or not event.source_ip:
+                continue
+            queue = history[(event.username, event.source_ip)]
+            while queue and event.timestamp - queue[0] > threshold:
+                queue.popleft()
+            trailing[index] = [float(len(queue)), float(event.status == "success" and
+                                                       len(queue) >= settings.auth_failure_threshold)]
+            if event.status == "failed":
+                queue.append(event.timestamp)
+        return np.array([
+            self._extract_features(event) + values for event, values in zip(events, trailing)
+        ], dtype=float)
 
     def fit(
         self,
@@ -131,6 +137,8 @@ class AnomalyDetector:
 
         X_scaled = self.scaler.fit_transform(X)
 
+        self.baseline = np.median(X, axis=0)
+        self.variable = np.any(np.ptp(X, axis=0) > 0)
         self.model.fit(X_scaled)
 
         self.is_fitted = True
@@ -149,6 +157,9 @@ class AnomalyDetector:
 
         X_scaled = self.scaler.transform(X)
 
+        if not self.variable:
+            return events
+
         predictions = self.model.predict(
             X_scaled
         )
@@ -163,59 +174,23 @@ class AnomalyDetector:
             scores,
         ):
 
-            event.is_anomaly = prediction == -1
+            event.is_anomaly = bool(prediction == -1)
 
             # Convert so higher number means
             # more suspicious.
             event.anomaly_score = float(-score)
 
-            event.anomaly_reasons = (
-                self._generate_reasons(event)
-            )
+        feature_names = (
+            "authentication", "privilege", "network", "resource_access", "failed", "success",
+            "privilege_escalation", "source_ip_present", "username_present", "hostname_present",
+            "medium_severity", "high_severity", "critical_severity", "timestamp_present", "UTC_before_06",
+            "same_account_source_recent_failures", "success_after_repeated_failures",
+        )
+        for event, row in zip(events, X):
+            if event.is_anomaly:
+                event.anomaly_reasons = [
+                    f"Within-ingestion comparison (not model attribution): {name}={value:g}, median={baseline:g}"
+                    for name, value, baseline in zip(feature_names, row, self.baseline) if value != baseline
+                ]
 
         return events
-
-    @staticmethod
-    def _generate_reasons(
-        event: SecurityEvent,
-    ) -> list[str]:
-
-        reasons = []
-
-        if event.status == "failed":
-            reasons.append(
-                "Failed security operation"
-            )
-
-        if (
-            event.event_type
-            == "privilege"
-        ):
-            reasons.append(
-                "Privilege-related activity"
-            )
-
-        if (
-            event.action
-            == "privilege_escalation"
-        ):
-            reasons.append(
-                "Privilege escalation detected"
-            )
-
-        if event.severity in [
-            "high",
-            "critical",
-        ]:
-            reasons.append(
-                f"High severity event: "
-                f"{event.severity}"
-            )
-
-        if event.is_anomaly:
-            reasons.append(
-                "Isolation Forest classified "
-                "this event as anomalous"
-            )
-
-        return reasons

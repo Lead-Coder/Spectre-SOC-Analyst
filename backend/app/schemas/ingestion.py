@@ -10,6 +10,8 @@ class IngestionResponse(BaseModel):
 
     event_count: int
 
+    summary: dict[str, int]
+
     status: str
 
     message: str

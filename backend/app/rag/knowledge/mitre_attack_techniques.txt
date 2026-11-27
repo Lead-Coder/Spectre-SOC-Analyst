@@ -1,0 +1,52 @@
+MITRE ATT&CK TECHNIQUE: T1110
+
+NAME:
+Brute Force
+
+TACTIC:
+Credential Access
+
+DESCRIPTION:
+Adversaries may use brute force techniques to obtain valid account credentials.
+
+COMMON SUBTECHNIQUES:
+
+T1110.001 Password Guessing
+T1110.002 Password Cracking
+T1110.003 Password Spraying
+T1110.004 Credential Stuffing
+
+LOG INDICATORS:
+
+- repeated authentication failures
+- many usernames from one source IP
+- repeated authentication attempts
+- authentication attempts at unusual intervals
+- successful login after many failures
+
+CORRELATION PATTERN:
+
+authentication_failure
+-> authentication_failure
+-> authentication_failure
+-> authentication_success
+
+INVESTIGATION:
+
+Check:
+
+- source IP
+- username
+- number of failures
+- time interval
+- successful authentication
+- subsequent privilege changes
+
+RESPONSE:
+
+- block or rate-limit source
+- lock affected account when appropriate
+- reset credentials
+- enable MFA
+- investigate successful sessions
+Source: https://attack.mitre.org/techniques/T1110/

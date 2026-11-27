@@ -1,3 +1,7 @@
+import logging
+from time import perf_counter
+from uuid import UUID, uuid5
+
 from sqlalchemy.orm import Session
 
 from app.schemas.event import SecurityEvent
@@ -21,6 +25,9 @@ from app.services.parser_service import (
 from app.repositories.investigation_repository import (
     repository,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class IngestionService:
@@ -49,6 +56,7 @@ class IngestionService:
     ) -> tuple[
         str,
         list[SecurityEvent],
+        dict[str, int],
     ]:
 
         raw_events = (
@@ -75,6 +83,7 @@ class IngestionService:
     ) -> tuple[
         str,
         list[SecurityEvent],
+        dict[str, int],
     ]:
 
         raw_events = (
@@ -101,92 +110,45 @@ class IngestionService:
     ) -> tuple[
         str,
         list[SecurityEvent],
+        dict[str, int],
     ]:
 
+        start = perf_counter()
         try:
+            events = self.normalizer.normalize(raw_events, source=source)
+            if not events:
+                raise ValueError("No valid events.")
 
-            # -------------------------
-            # 1. NORMALIZE
-            # -------------------------
-
-            events = (
-                self.normalizer.normalize(
-                    raw_events,
-                    source=source,
-                )
+            ingestion = repository.create_ingestion(
+                db, source, input_type, original_filename, event_count=len(events),
             )
+            ingestion_id = ingestion.id
+            namespace = UUID(ingestion_id)
+            for event in events:
+                event.event_id = str(uuid5(namespace, event.event_id))
 
-            # -------------------------
-            # 2. ANOMALY DETECTION
-            # -------------------------
-
-            events = (
-                self.anomaly_service.analyze(
-                    events
-                )
-            )
-
-            # -------------------------
-            # 3. EVENT CORRELATION
-            # -------------------------
-
-            incidents = (
-                self.correlator.create_incidents(
-                    events
-                )
-            )
-
-            # -------------------------
-            # 4. CREATE INGESTION
-            # -------------------------
-
-            ingestion = (
-                repository.create_ingestion(
-                    db=db,
-                    source=source,
-                    input_type=input_type,
-                    original_filename=(
-                        original_filename
-                    ),
-                    event_count=len(events),
-                )
-            )
-
-            # -------------------------
-            # 5. SAVE EVENTS
-            # -------------------------
-
-            repository.save_events(
-                db=db,
-                ingestion_id=ingestion.id,
-                events=events,
-            )
-
-            # -------------------------
-            # 6. SAVE INCIDENTS
-            # -------------------------
-
-            repository.save_incidents(
-                db=db,
-                ingestion_id=ingestion.id,
-                incidents=incidents,
-            )
-
-            # -------------------------
-            # 7. COMMIT TRANSACTION
-            # -------------------------
-
+            anomaly_start = perf_counter()
+            events = self.anomaly_service.analyze(events)
+            correlation_start = perf_counter()
+            incidents = self.correlator.create_incidents(events)
+            persistence_start = perf_counter()
+            repository.save_events(db, ingestion_id, events)
+            repository.save_incidents(db, ingestion_id, incidents)
             db.commit()
 
-            return (
-                ingestion.id,
-                events,
+            rejected = sum(not record for record in raw_events)
+            summary = {"total": len(raw_events), "parsed": len(events), "rejected": rejected,
+                       "duplicates": len(raw_events) - len(events) - rejected}
+            logger.info(
+                "ingestion_complete ingestion_id=%s parsed=%d incidents=%d normalize_seconds=%.3f "
+                "anomaly_seconds=%.3f correlation_seconds=%.3f total_seconds=%.3f",
+                ingestion_id, len(events), len(incidents), anomaly_start - start,
+                correlation_start - anomaly_start, persistence_start - correlation_start,
+                perf_counter() - start,
             )
-
+            return ingestion_id, events, summary
         except Exception:
-
             db.rollback()
-
             raise
 
 

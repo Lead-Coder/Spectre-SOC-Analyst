@@ -35,3 +35,4 @@ class IncidentCandidate(BaseModel):
     evidence: list[str] = Field(
         default_factory=list
     )
+    detection: dict = Field(default_factory=dict)

@@ -1,0 +1,9 @@
+{
+  "auth_sequence": "192.0.2.10",
+  "spray": "192.0.2.20",
+  "outbound": "198.51.100.45",
+  "expected_mitre": {
+    "auth_sequence": "T1110",
+    "spray": "T1110"
+  }
+}

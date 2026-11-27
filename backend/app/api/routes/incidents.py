@@ -2,6 +2,7 @@ from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Query,
 )
 
 from sqlalchemy.orm import Session
@@ -23,6 +24,9 @@ router = APIRouter(
 def get_events(
     ingestion_id: str,
     db: Session = Depends(get_db),
+    limit: int | None = Query(None, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    event_type: str | None = None,
 ):
 
     ingestion = (
@@ -40,7 +44,7 @@ def get_events(
 
     events = repository.get_events(
         db,
-        ingestion_id,
+        ingestion_id, limit=limit, offset=offset, event_type=event_type,
     )
 
     return {
@@ -90,6 +94,9 @@ def get_events(
 def get_incidents(
     ingestion_id: str,
     db: Session = Depends(get_db),
+    limit: int | None = Query(None, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    severity: str | None = None,
 ):
 
     ingestion = (
@@ -108,7 +115,7 @@ def get_incidents(
     incidents = (
         repository.get_incidents(
             db,
-            ingestion_id,
+            ingestion_id, limit=limit, offset=offset, severity=severity,
         )
     )
 
@@ -155,9 +162,10 @@ def get_incidents(
                 ),
                 "summary": incident.summary,
                 "evidence": (
-                    incident.evidence
-                    or []
+                    [item for item in incident.evidence or [] if isinstance(item, str)]
                 ),
+                "detection": next((item["detection"] for item in incident.evidence or []
+                                   if isinstance(item, dict) and "detection" in item), None),
                 "event_ids": (
                     incident.event_ids
                     or []

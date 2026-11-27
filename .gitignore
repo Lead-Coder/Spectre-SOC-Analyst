@@ -58,7 +58,9 @@ backend/data/uploads/*
 backend/data/processed/*
 backend/data/models/*
 
-# Keep directory structure
+backend/data/qdrant/*
+!backend/data/qdrant/.gitkeep
+
 !backend/data/uploads/.gitkeep
 !backend/data/processed/.gitkeep
 !backend/data/models/.gitkeep
@@ -105,7 +107,6 @@ desktop.ini
 *.bak
 *.swp
 *.cache
-
 
 build/
 dist/

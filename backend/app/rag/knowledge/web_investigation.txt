@@ -1,0 +1,14 @@
+Web application investigation
+
+A web access log records requests and HTTP responses. A blocked or unsuccessful request is evidence of an attempt, and backend audit records are needed to establish whether a protected operation succeeded.
+
+Observable evidence
+Correlate timestamps, request IDs, authenticated identities, response codes, and upstream application audit records. Compare baseline response counts before interpreting repeated errors.
+
+Benign explanations
+Authorized scanners, broken clients, and legitimate authentication retries can produce similar patterns. Check maintenance windows and scanner allowlists.
+
+Response
+Preserve relevant application and proxy logs. Assess the scope and confirm ownership before advising containment. Monitor for recurrence after remediating the underlying issue.
+
+Source: https://owasp.org/projects/top-ten

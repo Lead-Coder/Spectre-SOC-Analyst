@@ -1,31 +1,14 @@
-from langchain_huggingface import (
-    HuggingFaceEmbeddings,
-)
+from functools import lru_cache
 
 from app.core.config import settings
 
 
-_embeddings = None
-
-
+@lru_cache(maxsize=1)
 def get_embeddings():
+    from langchain_huggingface import HuggingFaceEmbeddings
 
-    global _embeddings
-
-    if _embeddings is None:
-
-        _embeddings = (
-            HuggingFaceEmbeddings(
-                model_name=(
-                    settings.EMBEDDING_MODEL
-                ),
-                model_kwargs={
-                    "device": "cpu"
-                },
-                encode_kwargs={
-                    "normalize_embeddings": True
-                },
-            )
-        )
-
-    return _embeddings
+    return HuggingFaceEmbeddings(
+        model_name=settings.EMBEDDING_MODEL,
+        model_kwargs={"device": "cpu"},
+        encode_kwargs={"normalize_embeddings": True},
+    )

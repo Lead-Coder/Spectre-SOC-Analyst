@@ -1,5 +1,5 @@
 from app.rag.document_loader import (
-    load_documents,
+    load_knowledge_documents,
     split_documents,
 )
 
@@ -15,7 +15,7 @@ def main():
         "documents..."
     )
 
-    documents = load_documents()
+    documents = load_knowledge_documents()
 
     print(
         f"Loaded {len(documents)} "

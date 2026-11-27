@@ -1,4 +1,4 @@
-investigation_repositoryfrom sqlalchemy.orm import Session
+from sqlalchemy.orm import Session
 
 from app.models.ingestion import Ingestion
 
@@ -13,6 +13,7 @@ from app.schemas.event import SecurityEvent
 from app.schemas.incident import (
     IncidentCandidate,
 )
+
 
 
 class InvestigationRepository:
@@ -119,7 +120,7 @@ class InvestigationRepository:
                 anomaly_score=incident.anomaly_score,
                 incident_type=incident.incident_type,
                 summary=incident.summary,
-                evidence=incident.evidence,
+                evidence=[*incident.evidence, {"detection": incident.detection}],
                 event_ids=[
                     event.event_id
                     for event in incident.events
@@ -149,39 +150,31 @@ class InvestigationRepository:
             .first()
         )
 
-    def get_events(
-        self,
-        db: Session,
-        ingestion_id: str,
-    ) -> list[SecurityEventModel]:
+    def get_events(self, db: Session, ingestion_id: str, *, limit=None, offset=0, event_type=None):
+        query = db.query(SecurityEventModel).filter_by(ingestion_id=ingestion_id)
+        if event_type is not None:
+            query = query.filter_by(event_type=event_type)
+        return (query.order_by(SecurityEventModel.timestamp, SecurityEventModel.event_id)
+                .offset(offset).limit(limit).all())
 
+    def get_incidents(self, db: Session, ingestion_id: str, *, limit=None, offset=0, severity=None):
+        query = db.query(IncidentModel).filter_by(ingestion_id=ingestion_id)
+        if severity is not None:
+            query = query.filter_by(severity=severity)
+        return (query.order_by(IncidentModel.created_at, IncidentModel.incident_id)
+                .offset(offset).limit(limit).all())
+
+    def get_incident_by_id(self, db: Session, incident_id: str):
+        return db.query(IncidentModel).filter_by(incident_id=incident_id).first()
+
+    def get_incident_events(self, db: Session, incident: IncidentModel):
         return (
             db.query(SecurityEventModel)
             .filter(
-                SecurityEventModel.ingestion_id
-                == ingestion_id
+                SecurityEventModel.ingestion_id == incident.ingestion_id,
+                SecurityEventModel.event_id.in_(incident.event_ids or []),
             )
-            .order_by(
-                SecurityEventModel.timestamp
-            )
-            .all()
-        )
-
-    def get_incidents(
-        self,
-        db: Session,
-        ingestion_id: str,
-    ) -> list[IncidentModel]:
-
-        return (
-            db.query(IncidentModel)
-            .filter(
-                IncidentModel.ingestion_id
-                == ingestion_id
-            )
-            .order_by(
-                IncidentModel.created_at
-            )
+            .order_by(SecurityEventModel.timestamp, SecurityEventModel.event_id)
             .all()
         )
 

@@ -1,46 +1,26 @@
-from app.rag.vector_store import (
-    get_vector_store,
-)
+from qdrant_client import models
+
+from app.core.config import settings
+from app.rag.vector_store import get_vector_store
 
 
-class ThreatIntelRAGService:
-
-    def search(
-        self,
-        query: str,
-        top_k: int = 5,
-    ) -> list[dict]:
-
-        vector_store = (
-            get_vector_store()
-        )
-
-        results = (
-            vector_store.similarity_search_with_score(
-                query=query,
-                k=top_k,
+class RAGService:
+    def search(self, query: str, top_k: int = 6, knowledge_type: str | None = None) -> list[dict]:
+        filters = None
+        if knowledge_type:
+            filters = models.Filter(must=[models.FieldCondition(
+                key="metadata.knowledge_type", match=models.MatchValue(value=knowledge_type),
+            )])
+        return [
+            {"content": document.page_content, "metadata": document.metadata, "score": float(score)}
+            for document, score in get_vector_store().similarity_search_with_score(
+                query, k=top_k, filter=filters, score_threshold=settings.rag_min_score,
             )
-        )
+        ]
 
-        formatted_results = []
-
-        for document, score in results:
-
-            formatted_results.append(
-                {
-                    "content": (
-                        document.page_content
-                    ),
-                    "metadata": (
-                        document.metadata
-                    ),
-                    "score": float(score),
-                }
-            )
-
-        return formatted_results
+    def build_context(self, query: str, top_k: int = 6) -> str:
+        return "\n\n".join(item["content"] for item in self.search(query, top_k))
 
 
-threat_intel_rag_service = (
-    ThreatIntelRAGService()
-)
+rag_service = RAGService()
+threat_intel_rag_service = rag_service

@@ -1,71 +1,25 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-from app.core.database import (
-    Base,
-    engine,
-)
-
-# IMPORTANT:
-# Import models before create_all
 import app.models
-
-from app.api.routes.health import (
-    router as health_router,
-)
-
-from app.api.routes.ingestion import (
-    router as ingestion_router,
-)
-
-from app.api.routes.incidents import (
-    router as incidents_router,
-)
-from app.api.routes.rag import (
-    router as rag_router,
-)
+from app.api.routes import health, incidents, ingestion, investigation, rag
+from app.core.config import settings
+from app.core.database import Base, engine
 
 
-Base.metadata.create_all(
-    bind=engine
-)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    yield
 
 
-app = FastAPI(
-    title=(
-        "AI Cybersecurity "
-        "Incident Investigator"
-    ),
-    version="0.1.0",
-)
+app = FastAPI(title=settings.PROJECT_NAME, version=settings.app_version, lifespan=lifespan)
 
-
-app.include_router(
-    health_router,
-    prefix="/api/v1",
-)
-
-app.include_router(
-    ingestion_router,
-    prefix="/api/v1",
-)
-
-app.include_router(
-    incidents_router,
-    prefix="/api/v1",
-)
-
-app.include_router(
-    rag_router,
-    prefix="/api/v1",
-)
+for routes in (health, ingestion, incidents, rag, investigation):
+    app.include_router(routes.router, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/")
 def root():
-
-    return {
-        "message": (
-            "AI Cybersecurity "
-            "Incident Investigator API"
-        )
-    }
+    return {"message": settings.PROJECT_NAME + " API"}

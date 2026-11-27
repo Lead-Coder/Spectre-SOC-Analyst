@@ -1,0 +1,11 @@
+Incident investigation and response
+
+Preserve the evidence, record its collection scope, and establish what the available telemetry directly supports. Keep hypotheses and alternative explanations in separate report fields.
+
+Investigation questions
+Which identities and assets were involved? Which actions succeeded? Can an independent source corroborate the activity? Which sources are absent? Have asset owners confirmed approved administrative activity?
+
+Response
+Assess potential operational impact separately from evidence strength. Document advisory containment and recovery actions with owners and approval requirements. Maintain monitoring during recovery and record lessons learned.
+
+Source: https://csrc.nist.gov/pubs/sp/800/61/r3/final

@@ -1,6 +1,8 @@
-from datetime import datetime
+from datetime import datetime, timezone
+import json
+from ipaddress import ip_address
 from typing import Any
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid5
 
 from app.schemas.event import SecurityEvent
 
@@ -14,14 +16,15 @@ class LogNormalizer:
     ) -> list[SecurityEvent]:
 
         normalized = []
+        seen = set()
 
         for raw_event in raw_events:
-            normalized.append(
-                self._normalize_event(
-                    raw_event,
-                    source,
-                )
-            )
+            if not raw_event:
+                continue
+            event = self._normalize_event(raw_event, source)
+            if event.event_id not in seen:
+                normalized.append(event)
+                seen.add(event.event_id)
 
         return normalized
 
@@ -31,6 +34,7 @@ class LogNormalizer:
         source: str,
     ) -> SecurityEvent:
 
+        original = raw_event
         message = str(
             raw_event.get(
                 "message",
@@ -47,9 +51,17 @@ class LogNormalizer:
         timestamp = self._parse_timestamp(
             raw_event.get(
                 "timestamp",
-                raw_event.get("time"),
+                raw_event.get("time", raw_event.get("TimeCreated")),
             )
         )
+
+        windows_id = str(raw_event.get("EventID", raw_event.get("event_id", "")))
+        if windows_id in {"4624", "4625"}:
+            raw_event = {
+                **raw_event,
+                "event_type": "authentication", "action": "login",
+                "status": "success" if windows_id == "4624" else "failed",
+            }
 
         event_type = self._detect_event_type(
             message,
@@ -72,7 +84,7 @@ class LogNormalizer:
         )
 
         return SecurityEvent(
-            event_id=str(uuid4()),
+            event_id=str(uuid5(NAMESPACE_URL, json.dumps(raw_event, sort_keys=True, ensure_ascii=False))),
             timestamp=timestamp,
             source=source,
             event_type=event_type,
@@ -80,19 +92,15 @@ class LogNormalizer:
             status=status,
             username=self._get_value(
                 raw_event,
-                ["username", "user", "account"],
+                ["username", "user", "account", "TargetUserName"],
             ),
-            source_ip=self._get_value(
-                raw_event,
-                ["source_ip", "src_ip", "ip"],
-            ),
-            destination_ip=self._get_value(
-                raw_event,
-                ["destination_ip", "dst_ip"],
-            ),
+            source_ip=self._ip(self._get_value(raw_event, ["source_ip", "src_ip", "ip", "IpAddress"])),
+            destination_ip=self._ip(self._get_value(raw_event, ["destination_ip", "dst_ip"])),
+            source_port=self._port(self._get_value(raw_event, ["source_port", "src_port", "IpPort"])),
+            destination_port=self._port(self._get_value(raw_event, ["destination_port", "dst_port"])),
             hostname=self._get_value(
                 raw_event,
-                ["hostname", "host", "server"],
+                ["hostname", "host", "server", "Computer"],
             ),
             resource=self._get_value(
                 raw_event,
@@ -100,7 +108,7 @@ class LogNormalizer:
             ),
             message=message,
             severity=severity,
-            raw_data=raw_event,
+            raw_data=original,
         )
 
     @staticmethod
@@ -118,21 +126,30 @@ class LogNormalizer:
         return None
 
     @staticmethod
-    def _parse_timestamp(
-        value: Any,
-    ) -> datetime | None:
-
-        if not value:
+    def _port(value):
+        try:
+            port = int(value)
+            return port if 0 <= port <= 65535 else None
+        except (TypeError, ValueError):
             return None
 
-        if isinstance(value, datetime):
-            return value
-
+    @staticmethod
+    def _ip(value):
         try:
-            return datetime.fromisoformat(
-                str(value).replace("Z", "+00:00")
-            )
+            return str(ip_address(value))
         except ValueError:
+            return None
+
+    @staticmethod
+    def _parse_timestamp(value: Any) -> datetime | None:
+        if not value:
+            return None
+        try:
+            timestamp = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.replace(tzinfo=timezone.utc)
+            return timestamp.astimezone(timezone.utc)
+        except (ValueError, OverflowError):
             return None
 
     @staticmethod

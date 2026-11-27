@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 import re
 from pathlib import Path
 from typing import Any
@@ -45,7 +46,7 @@ class LogParser:
 
         if isinstance(data, list):
             return [
-                item if isinstance(item, dict) else {"message": str(item)}
+                item if isinstance(item, dict) else {}
                 for item in data
             ]
 
@@ -54,7 +55,7 @@ class LogParser:
                 return [
                     item
                     if isinstance(item, dict)
-                    else {"message": str(item)}
+                    else {}
                     for item in data["events"]
                 ]
 
@@ -80,7 +81,7 @@ class LogParser:
         content: str,
     ) -> list[dict[str, Any]]:
         lines = [
-            line.strip()
+            line
             for line in content.splitlines()
             if line.strip()
         ]
@@ -101,14 +102,51 @@ class LogParser:
     def _extract_common_fields(
         line: str,
     ) -> dict[str, Any]:
+        ssh = re.search(
+            r"sshd(?:\[\d+\])?: (Failed|Accepted) (?:password|publickey) for (?:invalid user )?(\S+) from (\S+) port (\d+)",
+            line,
+        )
+        iso_prefix = re.match(r"(\d{4}-\d{2}-\d{2}T\S+)\s+(\S+)", line)
+        if ssh:
+            outcome, user, address, port = ssh.groups()
+            fields = {"event_type": "authentication", "action": "login", "username": user,
+                      "source_ip": address, "source_port": port,
+                      "status": "failed" if outcome == "Failed" else "success"}
+            if iso_prefix:
+                fields["timestamp"], fields["hostname"] = iso_prefix.groups()
+            else:
+                syslog = re.match(r"\w{3}\s+\d+ \d\d:\d\d:\d\d\s+(\S+)", line)
+                if syslog:
+                    fields["hostname"] = syslog.group(1)
+            return fields
+
+        access = re.match(r'(\S+) \S+ \S+ \[([^\]]+)\] "(\S+) (\S+) [^"]+" (\d{3})', line)
+        if access:
+            address, timestamp, method, resource, status = access.groups()
+            fields = {"source_ip": address, "resource": resource, "event_type": "web",
+                      "action": method.lower(), "http_status": int(status)}
+            try:
+                fields["timestamp"] = datetime.strptime(timestamp, "%d/%b/%Y:%H:%M:%S %z").isoformat()
+            except ValueError:
+                pass
+            return fields
+
         fields: dict[str, Any] = {}
+        firewall = dict(re.findall(r"\b(SRC|DST|SPT|DPT|PROTO)=(\S+)", line))
+        if "SRC" in firewall and "DST" in firewall:
+            fields.update(source_ip=firewall["SRC"], destination_ip=firewall["DST"],
+                          source_port=firewall.get("SPT"), destination_port=firewall.get("DPT"),
+                          protocol=firewall.get("PROTO"), event_type="network",
+                          action="network_connection")
+        if iso_prefix:
+            fields["timestamp"] = iso_prefix.group(1)
 
         ip_match = re.search(
             r"\b(?:\d{1,3}\.){3}\d{1,3}\b",
             line,
         )
 
-        if ip_match:
+        if ip_match and "source_ip" not in fields:
             fields["source_ip"] = ip_match.group()
 
         username_match = re.search(

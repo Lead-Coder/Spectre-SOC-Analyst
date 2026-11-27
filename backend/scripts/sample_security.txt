@@ -1,0 +1,11 @@
+2026-11-01T10:00:00.000Z office-gateway sshd[123]: Failed password for service-a from 192.0.2.10 port 50441 ssh2
+2026-11-01T10:00:10.000Z office-gateway sshd[123]: Failed password for service-a from 192.0.2.10 port 50441 ssh2
+2026-11-01T10:00:20.000Z office-gateway sshd[123]: Failed password for service-a from 192.0.2.10 port 50441 ssh2
+2026-11-01T10:00:30.000Z office-gateway sshd[123]: Failed password for service-a from 192.0.2.10 port 50441 ssh2
+2026-11-01T10:00:40.000Z office-gateway sshd[123]: Failed password for service-a from 192.0.2.10 port 50441 ssh2
+2026-11-01T10:00:50.000Z office-gateway sshd[123]: Accepted password for service-a from 192.0.2.10 port 50441 ssh2
+2026-11-01T10:10:00.000Z office-gateway sshd[123]: Failed password for employee-0 from 192.0.2.20 port 50441 ssh2
+2026-11-01T10:10:10.000Z office-gateway sshd[123]: Failed password for employee-1 from 192.0.2.20 port 50441 ssh2
+2026-11-01T10:10:20.000Z office-gateway sshd[123]: Failed password for employee-2 from 192.0.2.20 port 50441 ssh2
+2026-11-01T10:10:30.000Z office-gateway sshd[123]: Failed password for employee-3 from 192.0.2.20 port 50441 ssh2
+2026-11-01T10:10:40.000Z office-gateway sshd[123]: Failed password for employee-4 from 192.0.2.20 port 50441 ssh2
