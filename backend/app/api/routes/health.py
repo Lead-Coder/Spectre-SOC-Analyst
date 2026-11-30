@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sqlalchemy import text
 
+from app.core.auth import require_admin, require_user
 from app.core.config import settings
 from app.core.database import engine
 from app.rag.vector_store import collection_exists
@@ -16,7 +17,7 @@ def health_check():
             "version": settings.app_version, "timestamp": datetime.now(timezone.utc)}
 
 
-@router.get("/dependencies")
+@router.get("/dependencies", dependencies=[Depends(require_admin)])
 def dependencies():
     try:
         with engine.connect() as connection:
@@ -30,3 +31,7 @@ def dependencies():
     except Exception:
         qdrant = "unavailable"
     return {"database": database, "qdrant": qdrant}
+
+@router.get("/session")
+def session(role: str = Depends(require_user)):
+    return {"role": role}

@@ -6,6 +6,17 @@ from src.visualizations import severity_distribution, type_distribution
 
 def render_dashboard() -> None:
     st.markdown("<div class='eyebrow'>OVERVIEW / TELEMETRY STATUS</div>", unsafe_allow_html=True)
+    try:
+        history = api.ingestions()
+    except ApiError as error:
+        st.error(str(error))
+        return
+    options = {item["id"]: item for item in history}
+    active = st.session_state.ingestion_id
+    if options:
+        selected = st.selectbox("Ingestion", list(options), index=list(options).index(active) if active in options else 0,
+                                format_func=lambda key: f'{options[key].get("original_filename") or "Pasted logs"} | {key[:8]}')
+        st.session_state.ingestion_id = selected
     ingestion_id = st.session_state.ingestion_id
     if not ingestion_id:
         st.info("Awaiting telemetry. Ingest a log source to populate the operational dashboard.")
@@ -25,7 +36,7 @@ def render_dashboard() -> None:
     with kpis[2]: hud_kpi("INCIDENT CANDIDATES", summary.get("incident_count", 0))
     with kpis[3]: hud_kpi("MAX SEVERITY", str(summary.get("highest_severity", "unknown")).upper(), str(summary.get("highest_severity", "")))
     left, right = st.columns(2)
-    with left: section_title("SEVERITY DISTRIBUTION"); st.plotly_chart(severity_distribution(events), use_container_width=True)
+    with left: section_title("INCIDENT SEVERITY DISTRIBUTION"); st.plotly_chart(severity_distribution(incidents), use_container_width=True)
     with right: section_title("EVENT TYPE DISTRIBUTION"); st.plotly_chart(type_distribution(events), use_container_width=True)
     section_title("RECENT INCIDENT CANDIDATES")
     if incidents:

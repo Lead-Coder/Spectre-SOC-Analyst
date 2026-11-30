@@ -7,7 +7,9 @@ from app.ai.evidence import provider_context
 from app.ai.investigation_graph import investigation_graph
 from app.core.config import settings
 from app.core.database import SessionLocal
+from app.models.incident import IncidentModel
 from app.models.investigation import InvestigationRun
+from app.services.similarity_service import index_incident
 from app.rag.mitre_service import observed_mappings
 from app.repositories.investigation_repository import repository
 
@@ -61,8 +63,14 @@ def add_inferred_stages(graph, stages):
 
 
 def create_run(db, incident_id):
-    if repository.get_incident_by_id(db, incident_id) is None:
+    incident = db.query(IncidentModel).filter_by(incident_id=incident_id).with_for_update().first()
+    if incident is None:
         raise LookupError("Incident not found.")
+    if db.query(InvestigationRun).filter(
+        InvestigationRun.incident_id == incident_id,
+        InvestigationRun.status.in_(("queued", "running")),
+    ).first():
+        raise RuntimeError("Investigation already active.")
     run = InvestigationRun(run_id=str(uuid4()), incident_id=incident_id, status="queued")
     db.add(run)
     db.flush()
@@ -134,4 +142,12 @@ def execute_run(run_id):
             run.status = "failed"
             run.result = {"errors": ["Could not complete investigation."]}
         run.completed_at = datetime.now(timezone.utc)
+        indexable_report = run.result.get("report") if run.status == "completed" else None
+        incident_id = run.incident_id
         db.commit()
+        if indexable_report:
+            try:
+                index_incident(run_id, incident_id, indexable_report)
+            except Exception as error:
+                logger.warning("similarity_index_failed run_id=%s error_type=%s",
+                               run_id, type(error).__name__)

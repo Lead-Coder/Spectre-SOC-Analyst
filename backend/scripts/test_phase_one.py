@@ -56,6 +56,48 @@ class PhaseOneTests(unittest.TestCase):
             self.assertTrue(matches)
             self.assertTrue(all(item["metadata"]["knowledge_type"] == "mitre" for item in matches))
 
+    def test_demo_rule_expectations(self):
+        from pathlib import Path
+        from app.services.correlation_service import EventCorrelator
+
+        directory = Path(__file__).resolve().parent
+        expected = json.loads((directory / "demo_ground_truth.json").read_text())["expected_rule_candidates"]
+        for scenario, categories in expected.items():
+            with self.subTest(scenario=scenario):
+                records = LogParser().parse_file(str(directory / f"demo_{scenario}.json"))
+                incidents = EventCorrelator().create_incidents(LogNormalizer().normalize(records))
+                self.assertEqual({item.incident_type for item in incidents}, set(categories))
+
+    def test_similarity_index(self):
+        from app.services import similarity_service
+
+        client = QdrantClient(location=":memory:")
+        self.addCleanup(client.close)
+        incident_ids = [str(uuid4()), str(uuid4())]
+        report = {"overview": {"incident_type": "success_after_failures"},
+                  "detection": {"rules": [{"rule_id": "repeated_auth_failures"}]}}
+        with (patch.object(similarity_service, "get_qdrant_client", return_value=client),
+              patch.object(similarity_service, "get_embeddings", return_value=FixtureEmbeddings())):
+            for incident_id in incident_ids:
+                similarity_service.index_incident("first", incident_id, report)
+                similarity_service.index_incident("latest", incident_id, report)
+            match, = similarity_service.similar_incidents(incident_ids[0], 5)
+            self.assertEqual(match["incident_id"], incident_ids[1])
+            self.assertEqual(match["run_id"], "latest")
+            self.assertEqual(match["shared_rules"], ["repeated_auth_failures"])
+
+    def test_optional_auth_and_role(self):
+        from app.core.auth import password_hash
+
+        salt = bytes(16)
+        with patch.dict(os.environ, {"SOC_REQUIRE_AUTH": "1", "SOC_ANALYST_USER": "analyst",
+                                    "SOC_ANALYST_PASSWORD_HASH": f"{salt.hex()}:{password_hash('test', salt)}"}):
+            client = TestClient(app)
+            self.assertEqual(client.get("/api/v1/ingestion").status_code, 401)
+            self.assertEqual(client.get("/api/v1/health/session", auth=("analyst", "wrong")).status_code, 401)
+            self.assertEqual(client.get("/api/v1/health/session", auth=("analyst", "test")).json(), {"role": "analyst"})
+            self.assertEqual(client.get("/api/v1/health/dependencies", auth=("analyst", "test")).status_code, 403)
+
     def test_text_parsing(self):
         line = "2026-10-01T12:05:00+02:00 gateway sshd[123]: Failed password for analyst from 192.0.2.27 port 53144 ssh2"
         rows = LogParser().parse_text_content(f"{line}\n{line}")
@@ -104,6 +146,20 @@ class PhaseOneTests(unittest.TestCase):
             incident, = client.get(f"/api/v1/incidents/{ingestion_id}").json()["incidents"]
             incident_id = incident["incident_id"]
             self.assertEqual(incident["incident_type"], "success_after_failures")
+            review_path = f"/api/v1/investigation/{incident_id}/review"
+            self.assertEqual(client.get(review_path).json()["status"], "new")
+            self.assertEqual(client.post(review_path, json={"status": "resolved", "note": ""}).status_code, 422)
+            self.assertEqual(client.post(review_path, json={
+                "status": "under_review", "note": "Check authentication history.",
+            }).status_code, 201)
+            self.assertEqual(client.get(review_path).json()["history"][0]["status"], "under_review")
+            evaluation = client.post("/api/v1/evaluation")
+            self.assertEqual(evaluation.status_code, 201)
+            self.assertEqual(len(evaluation.json()["metrics"]["methods"]), 3)
+            self.assertEqual(client.get("/api/v1/evaluation").json()[0]["id"], evaluation.json()["id"])
+            audit = client.get("/api/v1/audit", params={"incident_id": incident_id})
+            self.assertEqual(audit.status_code, 200)
+            self.assertEqual(audit.json()[0]["operation"], "analyst_review")
             evidence_id = incident["event_ids"][0]
             statement = {"description": "Authentication sequence", "event_ids": [evidence_id]}
             invalid = {"description": "Invalid reference", "event_ids": ["unrelated-event"]}

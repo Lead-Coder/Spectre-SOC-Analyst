@@ -1,0 +1,23 @@
+{
+  "expected_rule_candidates": {
+    "credential": [
+      "success_after_failures"
+    ],
+    "privileged": [
+      "success_after_failures",
+      "admin_role_granted"
+    ],
+    "outbound": [
+      "large_outbound_transfer"
+    ],
+    "web": [
+      "success_after_failures",
+      "logging_disabled"
+    ],
+    "benign": [
+      "admin_role_granted",
+      "service_registered"
+    ]
+  },
+  "benign": "The two explicit changes were authorized."
+}

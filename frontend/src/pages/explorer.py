@@ -44,11 +44,14 @@ def render_explorer() -> None:
     if anomaly == "Anomalous only": filtered = filtered[filtered["is_anomaly"] == True]
     if anomaly == "Normal only": filtered = filtered[filtered["is_anomaly"] != True]
     if search:
-        searchable = filtered.astype(str).apply(lambda row: row.str.contains(search, case=False, na=False).any(), axis=1)
+        searchable = filtered.astype(str).apply(lambda row: row.str.contains(search, case=False, na=False, regex=False).any(), axis=1)
         filtered = filtered[searchable]
     st.caption(f"{len(filtered)} OF {len(frame)} EVENTS MATCH THE CURRENT FILTER SET")
-    table_columns = [c for c in ["timestamp", "event_type", "severity", "username", "source_ip", "destination_ip", "status", "anomaly_score", "is_anomaly", "message"] if c in filtered]
-    st.dataframe(filtered[table_columns].sort_values("timestamp", ascending=False, na_position="last"), use_container_width=True, hide_index=True)
+    table_columns = [c for c in ["timestamp", "event_id", "event_type", "action", "hostname", "severity", "username", "source_ip", "destination_ip", "status", "anomaly_score", "is_anomaly", "message"] if c in filtered]
+    ordered = filtered[table_columns].sort_values("timestamp", ascending=False, na_position="last")
+    pages = max(1, (len(ordered) + 99) // 100)
+    page = st.number_input("Page", min_value=1, max_value=pages, step=1)
+    st.dataframe(ordered.iloc[(page - 1) * 100:page * 100], use_container_width=True, hide_index=True)
     section_title("EVENT INSPECTOR")
     if filtered.empty: st.caption("No event is available for detailed inspection."); return
     option_map = {f"{idx} // {row.get('event_type', 'unknown')} // {str(row.get('timestamp', ''))[:19]}": idx for idx, row in filtered.iterrows()}

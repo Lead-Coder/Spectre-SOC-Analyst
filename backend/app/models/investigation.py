@@ -65,3 +65,22 @@ class InvestigationRun(Base):
                         nullable=False)
     completed_at = Column(DateTime(timezone=True))
     result = Column(JSON)
+
+class AnalystReview(Base):
+    __tablename__ = "analyst_review_entries"
+
+    id = Column(Integer, primary_key=True)
+    incident_id = Column(String, ForeignKey("incidents.incident_id", ondelete="CASCADE"),
+                         nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+                        nullable=False)
+    status = Column(String, nullable=False)
+    note = Column(String(4000), nullable=False)
+
+
+class EvaluationRun(Base):
+    __tablename__ = "evaluation_runs"
+
+    id = Column(Integer, primary_key=True)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    metrics = Column(JSON, nullable=False)
